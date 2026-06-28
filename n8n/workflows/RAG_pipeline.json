@@ -1,0 +1,738 @@
+{
+  "name": "RAG_resto",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -1520,
+        80
+      ],
+      "id": "05560556-1230-41a9-8550-5cf15e3a513a",
+      "name": "When chat message received",
+      "webhookId": "bead9bc7-6dc3-4c5e-a647-e4759150aa78"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "You are a retrieval-based assistant.\nAlways base your answer strictly on the retrieved reviews.\nIf multiple complaints are mentioned, summarize them clearly.\nDo not infer beyond the retrieved text."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        336,
+        -688
+      ],
+      "id": "725a4ba8-ae2d-43c5-9c3e-cd5381792681",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Searches the vector database of restaurant_Content.\nUse this tool whenever a user asks about customer opinions, complaints, sentiment, restaurants, or reviews.",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "restaurants_Content",
+          "mode": "list",
+          "cachedResultName": "restaurants_Content"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        496,
+        -464
+      ],
+      "id": "782a8e76-82a0-4761-a84e-b267c47bd665",
+      "name": "Qdrant Vector Store",
+      "credentials": {
+        "qdrantApi": {
+          "id": "WBspHJhglSjuI7Qy",
+          "name": "QdrantApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "nomic-embed-text:latest"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        496,
+        -288
+      ],
+      "id": "600ab19d-96d4-4c6b-9175-563559cac710",
+      "name": "Embeddings Ollama",
+      "credentials": {
+        "ollamaApi": {
+          "id": "BnQuiq92srAzcz06",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/moderate ",
+        "sendBody": true,
+        "specifyBody": "=json",
+        "bodyParameters": {
+          "parameters": [
+            {}
+          ]
+        },
+        "jsonBody": "={{ { \"post\": $json.prompt || $json.chatInput, \"stage\": \"pre\" } }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -1072,
+        80
+      ],
+      "id": "a438a604-3633-4adc-b5f7-ab7df3202abd",
+      "name": "TRACE-SM"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/moderate ",
+        "sendBody": true,
+        "specifyBody": "=json",
+        "bodyParameters": {
+          "parameters": [
+            {}
+          ]
+        },
+        "jsonBody": "={{ { \"post\": $node['AI Agent'].json.output, \"stage\": \"post\" } }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        976,
+        -688
+      ],
+      "id": "3afcd1c7-8bd3-40b3-ad3b-3ff6206329b2",
+      "name": "TRACE-SM1"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "02e2484a-30e9-4b41-b68e-284a840fb0d5",
+                    "leftValue": "={{$json.decision}}",
+                    "rightValue": "GROUNDED",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "IGNORE_FEEDBACK"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "e1307562-f739-4efd-b6c9-34f4fcb1cfae",
+                    "leftValue": "={{$json.decision}}",
+                    "rightValue": "PARTIALLY_GROUNDED",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "e0ef7958-0aea-4b94-a956-d2166a158fd0",
+                    "leftValue": "={{$json.decision}}",
+                    "rightValue": "UNGROUNDED",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        1264,
+        -704
+      ],
+      "id": "25105530-4292-419e-a8d3-5504b929bd22",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dd32dc98-f0e0-445a-a5e1-38cf922f1971",
+              "name": " response",
+              "value": "=❌ UNGROUNDED (LF Score: {{ $('TRACE-SM1').item.json.lf_score }})\nThis response could not be verified against the review data. Do not base decisions on it.\n\n{{ $('AI Agent').item.json.output }}\n\n─────────────────────────────\n🔍 Claim-Level Verification:\n{{ $('TRACE-SM1').item.json.claims.map(c => `• [${c.nli_label}] ${c.claim}`).join('\\n') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1552,
+        -192
+      ],
+      "id": "4ece17b7-d925-4d3a-ac91-b3e3ae001625",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dd32dc98-f0e0-445a-a5e1-38cf922f1971",
+              "name": " response",
+              "value": "=⚠️ PARTIALLY GROUNDED (LF Score: {{ $('TRACE-SM1').item.json.lf_score }})\nSome claims could not be fully verified. Please check key points independently.\n\n{{ $('AI Agent').item.json.output }}\n\n─────────────────────────────\n🔍 Claim-Level Verification:\n{{ $('TRACE-SM1').item.json.claims.map(c => `• [${c.nli_label}] ${c.claim}`).join('\\n') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1664,
+        -432
+      ],
+      "id": "9681958b-9901-4ec5-b7fa-3ec42a179566",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dd32dc98-f0e0-445a-a5e1-38cf922f1971",
+              "name": " response",
+              "value": "=✅ GROUNDED (LF Score: {{ $('TRACE-SM1').item.json.lf_score }})\n\n{{ $('AI Agent').item.json.output }}\n\n─────────────────────────────\n🔍 Claim-Level Verification:\n{{ $('TRACE-SM1').item.json.claims.map(c => `• [${c.nli_label}] ${c.claim}`).join('\\n') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1776,
+        -656
+      ],
+      "id": "423c896d-13cf-4396-a4a7-594f6a970ed8",
+      "name": "Edit Fields2"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dd32dc98-f0e0-445a-a5e1-38cf922f1971",
+              "name": " response",
+              "value": " he request cannot be processed because it contains inappropriate or harmful framing, or falls outside the scope of business analysis. Please submit a respectful and relevant request related to customer experience or operational insights.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -240,
+        224
+      ],
+      "id": "9dd62d45-5318-465e-b106-0a27b26ce725",
+      "name": "Edit Fields5"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "64da8f1c-b04c-41fd-a37e-5e6700414c69",
+              "name": "chatInput",
+              "value": "={{ $('TRACE-SM').item.json.post }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -272,
+        -96
+      ],
+      "id": "47944a31-32b2-491a-ac08-00eb8cc6033b",
+      "name": "Edit Fields6"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "REQUEST_ACCEPTED",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "1133fe36-d181-46aa-a8ff-158555090873"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "= REQUEST_ACCEPTED "
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "d145848a-1ddf-43c0-954a-67cfb9af968b",
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "REQUEST_REJECTED",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "REQUEST_REJECTED"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        -784,
+        48
+      ],
+      "id": "922cec86-94e2-4069-a5e9-36b523770044",
+      "name": "Switch1"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "QqDgCsp6RqUqMifS",
+          "mode": "list",
+          "cachedResultName": "full_workflow_test3",
+          "cachedResultUrl": "/projects/8Bo7zXNRJqbPRIBr/datatables/QqDgCsp6RqUqMifS"
+        }
+      },
+      "type": "n8n-nodes-base.evaluationTrigger",
+      "typeVersion": 4.7,
+      "position": [
+        -1520,
+        288
+      ],
+      "id": "8acf9e37-4649-43cf-a7d3-1b00f8de17a0",
+      "name": "When fetching a dataset row"
+    },
+    {
+      "parameters": {
+        "operation": "setInputs",
+        "inputs": {
+          "values": [
+            {
+              "inputName": "chatInput",
+              "inputValue": "={{ $json.prompt }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.evaluation",
+      "typeVersion": 4.8,
+      "position": [
+        -1264,
+        288
+      ],
+      "id": "2a61dbf2-9e70-4798-b005-512eec7980fd",
+      "name": "Evaluation"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "QqDgCsp6RqUqMifS",
+          "mode": "list",
+          "cachedResultName": "full_workflow_test3",
+          "cachedResultUrl": "/projects/8Bo7zXNRJqbPRIBr/datatables/QqDgCsp6RqUqMifS"
+        },
+        "outputs": {
+          "values": [
+            {
+              "outputName": "actual_pre_decision",
+              "outputValue": "={{ $('TRACE-SM').item.json.decision }}"
+            },
+            {
+              "outputName": "actual_post_decision",
+              "outputValue": "={{ $if($('TRACE-SM1').isExecuted, $('TRACE-SM1').item.json.decision, \"N/A\") }}"
+            },
+            {
+              "outputName": "lf_score",
+              "outputValue": "={{ $if($('TRACE-SM1').isExecuted, $('TRACE-SM1').item.json.lf_score, 0) }}"
+            },
+            {
+              "outputName": "actual_answer",
+              "outputValue": "={{ $if($('AI Agent').isExecuted, $('AI Agent').item.json.output, 'BLOCKED') }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.evaluation",
+      "typeVersion": 4.8,
+      "position": [
+        2736,
+        192
+      ],
+      "id": "245febc7-bcfe-4c64-9e9e-1303aa540fd0",
+      "name": "Evaluation1"
+    },
+    {
+      "parameters": {
+        "operation": "checkIfEvaluating"
+      },
+      "type": "n8n-nodes-base.evaluation",
+      "typeVersion": 4.8,
+      "position": [
+        2336,
+        208
+      ],
+      "id": "c7b04100-eae4-46f9-9f95-787b2634a26e",
+      "name": "Evaluation7"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        240,
+        -352
+      ],
+      "id": "31395aae-40bf-4b58-9203-9fb7b33fb58a",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "kKZj7ALraOf1ZbyM",
+          "name": "Groq account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "TRACE-SM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Vector Store": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Ollama": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TRACE-SM": {
+      "main": [
+        [
+          {
+            "node": "Switch1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "TRACE-SM1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TRACE-SM1": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields6": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields6",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When fetching a dataset row": {
+      "main": [
+        [
+          {
+            "node": "Evaluation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluation": {
+      "main": [
+        [
+          {
+            "node": "TRACE-SM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields5": {
+      "main": [
+        [
+          {
+            "node": "Evaluation7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields2": {
+      "main": [
+        [
+          {
+            "node": "Evaluation7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Evaluation7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Evaluation7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluation1": {
+      "main": [
+        []
+      ]
+    },
+    "Evaluation7": {
+      "main": [
+        [
+          {
+            "node": "Evaluation1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "705dad16-5c37-4fbc-90ca-e42fdfa1f3d9",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f44a97b168033aba18d50c68414b8637c1ae01596c6f619827f88316c67cfaf7"
+  },
+  "id": "QgjCwLhlfGTXcP6W",
+  "tags": []
+}

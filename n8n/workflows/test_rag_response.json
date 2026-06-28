@@ -1,0 +1,396 @@
+{
+  "name": "test_rag_response",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "You are a retrieval-based assistant.\nAlways base your answer strictly on the retrieved reviews.\nIf multiple complaints are mentioned, summarize them clearly.\nDo not infer beyond the retrieved text."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -336,
+        48
+      ],
+      "id": "f5fd1d1d-62f2-4363-b4e0-ca409a1e56d8",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Searches the vector database of restaurant_Content.\nUse this tool whenever a user asks about customer opinions, complaints, sentiment, restaurants, or reviews.",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "restaurants_Content",
+          "mode": "list",
+          "cachedResultName": "restaurants_Content"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        -208,
+        368
+      ],
+      "id": "5e3dfe8e-b94d-47da-85cd-37380c698d95",
+      "name": "Qdrant Vector Store",
+      "credentials": {
+        "qdrantApi": {
+          "id": "WBspHJhglSjuI7Qy",
+          "name": "QdrantApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "nomic-embed-text:latest"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        -208,
+        592
+      ],
+      "id": "7b4e092e-aad4-4afd-ae15-a8b047790510",
+      "name": "Embeddings Ollama",
+      "credentials": {
+        "ollamaApi": {
+          "id": "BnQuiq92srAzcz06",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "94yYriKI3HhpHIll",
+          "mode": "list",
+          "cachedResultName": "rag_evaluation_9prompt",
+          "cachedResultUrl": "/projects/8Bo7zXNRJqbPRIBr/datatables/94yYriKI3HhpHIll"
+        }
+      },
+      "type": "n8n-nodes-base.evaluationTrigger",
+      "typeVersion": 4.7,
+      "position": [
+        -992,
+        48
+      ],
+      "id": "69b8acdf-1ab8-4a7d-b1a2-8c24de4d15c0",
+      "name": "When fetching a dataset row"
+    },
+    {
+      "parameters": {
+        "operation": "checkIfEvaluating"
+      },
+      "type": "n8n-nodes-base.evaluation",
+      "typeVersion": 4.8,
+      "position": [
+        112,
+        48
+      ],
+      "id": "0b95e628-c9d0-424f-b07f-d7e88ee70281",
+      "name": "Evaluation1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b29db66c-a0e8-4718-a466-5bc3b99a5789",
+              "name": "chatInput",
+              "value": "={{ $json.prompt }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -784,
+        48
+      ],
+      "id": "7fb615e3-64fd-4939-aaff-8909d3496970",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        336
+      ],
+      "id": "8f5bc00b-2e43-4a8b-9feb-4469a6a07321",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "llNQxd4lhQHv26Ke",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-flash-latest",
+          "mode": "list",
+          "cachedResultName": "models/gemini-flash-latest"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are an expert evaluator for RAG-based AI systems.\n\nCompare the actual response with the expected answer and score the quality from 1 to 5.\n\nExpected Answer: {{ $('When fetching a dataset row').item.json.expected_answer }}\n\nActual Response: {{ $('AI Agent').item.json.output }}\n\nReturn ONLY a JSON object in this exact format with no other text:\n{\n  \"response_quality_score\": <number 1-5>,\n  \"tool_correctness_score\": <1 if Qdrant was used, 0 if not>,\n  \"reasoning_summary\": \"<one sentence explaining the score>\"\n}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        576,
+        32
+      ],
+      "id": "98f42cb4-4276-4c28-876e-55b4cbec6cf3",
+      "name": "Message a model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "OR81iswNo4HGr9BR",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a66c1c26-8867-46d7-994b-32121043312a",
+              "name": "actual_answer",
+              "value": "={{ $('AI Agent').item.json.output }}",
+              "type": "string"
+            },
+            {
+              "id": "078ca2bc-28b7-4c28-b0f9-6c71278ffaf1",
+              "name": "actual_tools",
+              "value": "Qdrant Vector Store",
+              "type": "string"
+            },
+            {
+              "id": "2af6d5b1-9d07-484a-9b6d-0dfe1bb73f9e",
+              "name": "response_quality_score",
+              "value": "={{ JSON.parse($('Message a model').item.json.content.parts[0].text.replace(/```json|```/g, '').trim()).response_quality_score }}",
+              "type": "number"
+            },
+            {
+              "id": "9cf5b1d3-e465-484b-a07d-399d6d9db342",
+              "name": "=reasoning_summary",
+              "value": "={{ JSON.parse($('Message a model').item.json.content.parts[0].text.replace(/```json|```/g, '').trim()).reasoning_summary }}",
+              "type": "string"
+            },
+            {
+              "id": "8a8e418b-a07c-460f-8330-02ba8ad9b4de",
+              "name": "tool_correctness_score",
+              "value": "={{ JSON.parse($('Message a model').item.json.content.parts[0].text.replace(/```json|```/g, '').trim()).tool_correctness_score }}",
+              "type": "number"
+            },
+            {
+              "id": "ccaca81d-0d98-4437-b894-93a778ca7d2c",
+              "name": "tokens_used",
+              "value": "={{ $('AI Agent').item.json.tokenUsage?.totalTokens ?? 0 }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1008,
+        32
+      ],
+      "id": "68863b52-10fe-4453-869f-1bf702152437",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "94yYriKI3HhpHIll",
+          "mode": "list",
+          "cachedResultName": "rag_evaluation_9prompt",
+          "cachedResultUrl": "/projects/8Bo7zXNRJqbPRIBr/datatables/94yYriKI3HhpHIll"
+        },
+        "outputs": {
+          "values": [
+            {
+              "outputName": "actual_answer",
+              "outputValue": "={{ $('Edit Fields1').item.json.actual_answer }}"
+            },
+            {
+              "outputName": "actual_tools",
+              "outputValue": "={{ $('Edit Fields1').item.json.actual_tools }}"
+            },
+            {
+              "outputName": "response_quality_score",
+              "outputValue": "={{ $('Edit Fields1').item.json.response_quality_score }}"
+            },
+            {
+              "outputName": "tool_correctness_score",
+              "outputValue": "={{ $('Edit Fields1').item.json.tool_correctness_score }}"
+            },
+            {
+              "outputName": "reasoning_summary",
+              "outputValue": "={{ $('Edit Fields1').item.json.reasoning_summary }}"
+            },
+            {
+              "outputName": "tokens_used",
+              "outputValue": "={{ $('Edit Fields1').item.json.tokens_used }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.evaluation",
+      "typeVersion": 4.8,
+      "position": [
+        1216,
+        32
+      ],
+      "id": "02b47b74-8ce3-4ef7-a571-e4ba1d87fe42",
+      "name": "Evaluation2"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Qdrant Vector Store": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Ollama": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When fetching a dataset row": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Evaluation1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluation1": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Evaluation2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluation2": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "bff660e8-6116-4aa6-8d41-730c86e24f93",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f44a97b168033aba18d50c68414b8637c1ae01596c6f619827f88316c67cfaf7"
+  },
+  "id": "n2NvjRvwuHm4uoBp",
+  "tags": []
+}
